@@ -52,7 +52,7 @@ export async function graphRequest(getToken, path, opts = {}) {
         headers: {
             Authorization: `Bearer ${await getToken()}`,
             "Content-Type": "application/json",
-            Prefer: ['outlook.body-content-type="text"', ...(opts.prefer ?? [])].join(", "),
+            Prefer: [`outlook.body-content-type="${opts.html ? "html" : "text"}"`, ...(opts.prefer ?? [])].join(", "),
         },
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     });
@@ -282,6 +282,19 @@ export class OutlookProvider {
                     throw new GraphError(res.status, `Microsoft didn't accept "${f.filename}" (${res.status}).`);
             }
         }
+    }
+    /** The HTML body as it was sent, and a way to read the pictures placed inside it. */
+    async getFormatted(id) {
+        const m = await this.call(`/messages/${enc(id)}`, { params: { $select: "body" }, html: true });
+        let files;
+        return {
+            html: m.body?.contentType?.toLowerCase() === "html" ? m.body.content : "",
+            inline: async (cid) => {
+                files ??= this.call(`/messages/${enc(id)}/attachments`).then((r) => r.value ?? []);
+                const a = (await files).find((x) => x.contentId?.replace(/^<|>$/g, "") === cid);
+                return a?.contentBytes ? Buffer.from(a.contentBytes, "base64") : undefined;
+            },
+        };
     }
     /** One attachment's file, found by id or by filename. */
     async getAttachment(emailId, want) {

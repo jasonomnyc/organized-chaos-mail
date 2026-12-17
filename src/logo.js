@@ -20,7 +20,7 @@ async function publicHost(host) {
     }
 }
 
-async function get(url, accept) {
+export async function get(url, accept) {
     let u = new URL(url);
     for (let hop = 0; hop < 4; hop++) {
         if (u.protocol !== "https:") throw new Error("not https");
@@ -36,7 +36,7 @@ async function get(url, accept) {
     throw new Error("too many redirects");
 }
 
-function sniff(buf, type) {
+export function sniff(buf, type) {
     if (buf.length < 8) return null;
     if (buf[0] === 0x89 && buf[1] === 0x50) return "image/png";
     if (buf[0] === 0xff && buf[1] === 0xd8) return "image/jpeg";

@@ -3,6 +3,7 @@ import { effectivePermission, findAccount, loadConfig, PermissionLevel, permissi
 import { beginAddAccount, editAccount, pendingSignIns, removeAccount } from "./accounts.js";
 import { providerFor } from "./providers/index.js";
 import { guessMime } from "./mime.js";
+import { formattedEmail } from "./emailHtml.js";
 /** Largest single file get_attachment hands back. */
 const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
 export function ok(value) {
@@ -249,11 +250,20 @@ export function registerTools(server) {
     server.registerTool("get_email", {
         title: "Read an email",
         description: "Read one email in full: sender, recipients, body text and attachment names.",
-        inputSchema: { inbox, email_id: z.string() },
+        inputSchema: {
+            inbox,
+            email_id: z.string(),
+            format: z.enum(["text", "html"]).optional()
+                .describe('For apps that display email: "html" also returns the original formatting as html. Leave empty to read it.'),
+            pictures: z.boolean().optional()
+                .describe("With format html: also load pictures from the sender's web server, which can tell the sender the email was opened."),
+        },
         annotations: { readOnlyHint: true },
-    }, safe(async ({ inbox, email_id }) => {
+    }, safe(async ({ inbox, email_id, format, pictures }) => {
         const { account, mail } = await open(inbox, "read", "read email");
-        return ok({ inbox: account.nickname, ...(await mail.getEmail(email_id)) });
+        const email = await mail.getEmail(email_id);
+        if (format !== "html") return ok({ inbox: account.nickname, ...email });
+        return ok({ inbox: account.nickname, ...email, ...(await formattedEmail(await mail.getFormatted(email_id), pictures === true)) });
     }));
     server.registerTool("get_thread", {
         title: "Read a conversation",

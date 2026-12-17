@@ -284,6 +284,14 @@ export class IcloudProvider {
         const { box, m, parsed } = await this.fetchFull(id);
         return this.toEmail(box, m, parsed);
     }
+    /** The HTML part as it was sent, and a way to read the pictures placed inside it. */
+    async getFormatted(id) {
+        const { parsed } = await this.fetchFull(id);
+        return {
+            html: typeof parsed.html === "string" ? parsed.html : "",
+            inline: async (cid) => (parsed.attachments ?? []).find((a) => (a.contentId ?? a.cid)?.replace(/^<|>$/g, "") === cid)?.content,
+        };
+    }
     async getThread(threadId) {
         const root = String(threadId ?? "");
         if (!root.startsWith("<")) return [await this.getEmail(root)];

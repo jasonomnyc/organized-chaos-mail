@@ -178,6 +178,29 @@ export class GmailProvider {
         });
         return this.toEmail(msg);
     }
+    /** The HTML part as it was sent, and a way to read the pictures placed inside it. */
+    async getFormatted(id) {
+        const msg = await this.call(`/messages/${enc(id)}`, { params: { format: "full" } });
+        let html;
+        const cids = new Map();
+        const walk = (p) => {
+            if (!p) return;
+            const cid = headerMap(p.headers)["content-id"]?.trim().replace(/^<|>$/g, "");
+            if (cid && p.mimeType?.startsWith("image/")) cids.set(cid, p.body ?? {});
+            if (!p.filename && p.mimeType === "text/html" && html === undefined) html = decode(p.body?.data);
+            p.parts?.forEach(walk);
+        };
+        walk(msg.payload);
+        return {
+            html,
+            inline: async (cid) => {
+                const b = cids.get(cid);
+                if (!b) return undefined;
+                const data = b.data ?? (b.attachmentId ? (await this.call(`/messages/${enc(id)}/attachments/${enc(b.attachmentId)}`)).data : undefined);
+                return data ? Buffer.from(data, "base64url") : undefined;
+            },
+        };
+    }
     async getThread(threadId) {
         const thread = await this.call(`/threads/${enc(threadId)}`, {
             params: { format: "full" },
